@@ -118,6 +118,9 @@ Released 2026-11-09
   {pr}`3884`
 - Align command's deprecated help text to options and arguments: do not translate the
   command's own help text, only the `(DEPRECATED)` label. {pr}`3901`
+- With `show_envvar=True`, an option's error message now includes the environment
+  variable name derived from `Context.auto_envvar_prefix`, matching the help
+  screen. {issue}`3914`
 
 ## Version 8.5.0
 
