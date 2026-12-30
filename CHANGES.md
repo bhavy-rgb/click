@@ -118,6 +118,9 @@ Released 2026-11-09
   {pr}`3884`
 - Align command's deprecated help text to options and arguments: do not translate the
   command's own help text, only the `(DEPRECATED)` label. {pr}`3901`
+- PowerShell completion splits the command line with PowerShell's quoting and
+  escape rules, so backslashes in Windows paths are kept, and the program name
+  is quoted in the generated script. {issue}`3915`
 
 ## Version 8.5.0
 

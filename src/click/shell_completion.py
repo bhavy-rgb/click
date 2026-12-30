@@ -523,7 +523,7 @@ class PowerShellComplete(ShellComplete):
     source_template: t.ClassVar[str] = _SOURCE_POWERSHELL
 
     def get_completion_args(self) -> tuple[list[str], str]:
-        cwords = split_arg_string(os.environ["COMP_WORDS"])
+        cwords = _split_arg_string_powershell(os.environ["COMP_WORDS"])
         cword = int(os.environ["COMP_CWORD"])
         args = cwords[1:cword]
 
@@ -533,6 +533,15 @@ class PowerShellComplete(ShellComplete):
             incomplete = ""
 
         return args, incomplete
+
+    def source_vars(self) -> _SourceVarsDict:
+        rv = super().source_vars()
+        # The program name may contain spaces or other characters that
+        # PowerShell would treat specially, so quote it as a single-quoted
+        # string. A literal single quote is written as two single quotes.
+        prog_name = rv["prog_name"].replace("'", "''")
+        rv["prog_name"] = f"'{prog_name}'"
+        return rv
 
     def format_completion(self, item: CompletionItem[str]) -> str:
         # PowerShell parses the response by splitting on newlines and
@@ -630,6 +639,102 @@ def split_arg_string(string: str) -> list[str]:
         # the partial token as-is. The quote or escape character is in
         # lex.state, not lex.token.
         out.append(lex.token)
+
+    return out
+
+
+def _split_arg_string_powershell(string: str) -> list[str]:
+    """Split an argument string using PowerShell's tokenization rules.
+
+    A backslash is an ordinary character in PowerShell (it is the path
+    separator on Windows) and the backtick is its escape character, so
+    :func:`split_arg_string` cannot be used for it. Inside single quotes
+    everything is literal and ``''`` is an escaped quote. Inside double
+    quotes a backtick escapes the next character and ``""`` is an escaped
+    quote.
+
+    An unterminated quote or escape is ignored and the partial token is
+    used as-is, matching :func:`split_arg_string`.
+    """
+    out: list[str] = []
+    token: list[str] = []
+    quote: str | None = None
+    started = False
+    i = 0
+    n = len(string)
+
+    while i < n:
+        c = string[i]
+
+        if quote is None:
+            if c.isspace():
+                if started:
+                    out.append("".join(token))
+                    token = []
+                    started = False
+
+                i += 1
+                continue
+
+            started = True
+
+            if c == "'" or c == '"':
+                quote = c
+                i += 1
+                continue
+
+            if c == "`":
+                i += 1
+
+                if i < n:
+                    token.append(string[i])
+                    i += 1
+
+                continue
+
+            token.append(c)
+            i += 1
+            continue
+
+        if quote == "'":
+            if c == "'":
+                if i + 1 < n and string[i + 1] == "'":
+                    token.append("'")
+                    i += 2
+                else:
+                    quote = None
+                    i += 1
+
+                continue
+
+            token.append(c)
+            i += 1
+            continue
+
+        if c == "`":
+            i += 1
+
+            if i < n:
+                token.append(string[i])
+                i += 1
+
+            continue
+
+        if c == '"':
+            if i + 1 < n and string[i + 1] == '"':
+                token.append('"')
+                i += 2
+            else:
+                quote = None
+                i += 1
+
+            continue
+
+        token.append(c)
+        i += 1
+
+    if started:
+        out.append("".join(token))
 
     return out
 

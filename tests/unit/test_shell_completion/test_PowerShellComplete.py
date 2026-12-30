@@ -14,3 +14,22 @@ def test_powershell_format_completion_escapes_help():
     # produced by ZshComplete.
     item = CompletionItem("--at")
     assert pc.format_completion(item) == "plain\n--at\n_"
+
+
+def test_powershell_completion_keeps_backslashes(monkeypatch):
+    pc = PowerShellComplete(Command("cli"), {}, "cli", "_CLI_COMPLETE")
+    monkeypatch.setenv("COMP_WORDS", r"cli --path C:\Users\ann\doc")
+    monkeypatch.setenv("COMP_CWORD", "2")
+    args, incomplete = pc.get_completion_args()
+    assert args == ["--path"]
+    assert incomplete == r"C:\Users\ann\doc"
+
+
+def test_powershell_source_quotes_prog_name():
+    pc = PowerShellComplete(Command("x"), {}, "my cli", "_X_COMPLETE")
+    source = pc.source()
+    assert "-CommandName 'my cli'" in source
+    assert "& 'my cli'" in source
+
+    pc = PowerShellComplete(Command("x"), {}, "my'cli", "_X_COMPLETE")
+    assert "-CommandName 'my''cli'" in pc.source()
